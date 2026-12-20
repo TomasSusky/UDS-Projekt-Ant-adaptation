@@ -1,2 +1,2 @@
 # UDS-Projekt-Ant-adaptation
-Projekt na predmed úvod do štúdia- tým Team
+Projekt na predmet úvod do štúdia- tým Team
