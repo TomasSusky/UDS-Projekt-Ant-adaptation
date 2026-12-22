@@ -2,10 +2,13 @@ import java.util.List;
 
 public class Queen extends Agent {
     private double foodStore;
-    private World world;
 
     public Queen(double x, double y, Team team, double foodStore) {
-        super(x, y, team);
+        this(x, y, team, foodStore, null);
+    }
+
+    public Queen(double x, double y, Team team, double foodStore, World world) {
+        super(x, y, team, world);
         this.foodStore = foodStore;
         this.age = 0;
     }
@@ -14,6 +17,12 @@ public class Queen extends Agent {
     public void step(World world) {
         this.world = world;
         if (!alive || world == null) {
+            return;
+        }
+
+        this.age++;
+        if (this.age > 600) {
+            this.alive = false;
             return;
         }
 
@@ -32,12 +41,12 @@ public class Queen extends Agent {
 
         List<Agent> nearby = world.getAgentsInRadius(x, y, 7.0);
         for (Agent a : nearby) {
-            if (a instanceof Male mate && mate.isAlive() && mate.team != this.team) {
-                Nest newNest = new Nest(this.x, this.y, mate.team);
+            if (a instanceof Male mate && mate.isAlive() && mate.getTeam() != this.team) {
+                Nest newNest = new Nest(this.x, this.y, mate.getTeam(), 0.0, world);
                 world.addAgent(newNest);
                 newNest.hatchAnts(4);
 
-                mate.alive = false;
+                mate.setAlive(false);
                 this.alive = false;
                 break;
             }

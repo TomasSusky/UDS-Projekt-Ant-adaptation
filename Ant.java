@@ -8,11 +8,20 @@ public class Ant extends Agent {
     private Nest mother;
     private double size;
     private double aggression;
-    private World world;
+
+    public Ant(double x, double y, double heading, World world) {
+        this(x, y, Team.BLUE, null, 1000.0, 2.0, 50.0, world);
+        this.heading = (heading % 360.0 + 360.0) % 360.0;
+    }
 
     public Ant(double x, double y, Team team, Nest mother,
                double startEnergy, double size, double aggression) {
-        super(x, y, team);
+        this(x, y, team, mother, startEnergy, size, aggression, null);
+    }
+
+    public Ant(double x, double y, Team team, Nest mother,
+               double startEnergy, double size, double aggression, World world) {
+        super(x, y, team, world);
         this.mother = mother;
         this.energy = startEnergy;
         this.size = size;
@@ -26,6 +35,15 @@ public class Ant extends Agent {
     public void step(World world) {
         this.world = world;
         if (!alive || world == null) {
+            return;
+        }
+
+        // Spotreba energie a starnutie podľa modelu
+        double currentAggr = getCurrentAggression();
+        double drain = 5.0 - (1.0 - (currentAggr / 100.0));
+        this.age++;
+        updateEnergy(drain);
+        if (!alive) {
             return;
         }
 
@@ -53,10 +71,10 @@ public class Ant extends Agent {
             return;
         }
 
-        if (currentPatch.isFood()) {
+        if (currentPatch.isFood() && pickupFoodHere()) {
             energy += 1000.0;
             heading = (heading + 180.0) % 360.0;
-            pickupFoodHere();
+            return;
         }
 
         if (currentPatch.getChemical() >= 0.05) {
@@ -75,20 +93,20 @@ public class Ant extends Agent {
         }
 
         if (currentPatch.isNest()) {
-            List<Agent> nearby = world.getAgentsInRadius(x, y, 2.0);
+            List<Agent> nearby = world.getAgentsInRadius(x, y, 2.5);
             for (Agent a : nearby) {
                 if (a instanceof Nest nest && nest.isAlive()) {
                     nest.addFood(1.0);
                     hasFood = false;
                     heading = (heading + 180.0) % 360.0;
-                    break;
+                    return;
                 }
             }
-        } else {
-            currentPatch.addChemical(60.0);
-            if (mother != null && mother.isAlive()) {
-                face(mother);
-            }
+        }
+
+        currentPatch.addChemical(60.0);
+        if (mother != null && mother.isAlive()) {
+            face(mother);
         }
     }
 
@@ -98,7 +116,7 @@ public class Ant extends Agent {
         }
 
         ThreadLocalRandom rand = ThreadLocalRandom.current();
-        Ant enemy = findEnemyInRadius(1.0);
+        Ant enemy = findEnemyInRadius(1.5);
 
         if (enemy != null) {
             enemy.face(this);
@@ -107,7 +125,7 @@ public class Ant extends Agent {
                 enemyPatch.addChemical(60.0);
             }
 
-            if (rand.nextDouble() * 100.0 < aggression) {
+            if (rand.nextDouble() * 100.0 < getCurrentAggression()) {
                 if (rand.nextBoolean()) {
                     enemy.forward(-3.0);
                     enemy.heading = (enemy.heading + 90.0) % 360.0;
@@ -129,7 +147,7 @@ public class Ant extends Agent {
             currentPatch.addChemical(15.0);
         }
 
-        Ant remainingEnemy = findEnemyInRadius(1.0);
+        Ant remainingEnemy = findEnemyInRadius(1.5);
         if (remainingEnemy != null) {
             face(remainingEnemy);
         } else {
@@ -141,23 +159,24 @@ public class Ant extends Agent {
         }
     }
 
-    private void pickupFoodHere() {
+    private boolean pickupFoodHere() {
         if (hasFood) {
-            return;
+            return false;
         }
 
-        List<Agent> nearby = world.getAgentsInRadius(x, y, 2.0);
+        List<Agent> nearby = world.getAgentsInRadius(x, y, 2.5);
         for (Agent a : nearby) {
             if (a instanceof Flower flower && flower.isAlive()) {
                 flower.harvest();
                 hasFood = true;
-                break;
+                return true;
             }
         }
+        return false;
     }
 
     private void checkForEnemies() {
-        fighting = (findEnemyInRadius(1.0) != null);
+        fighting = (findEnemyInRadius(1.5) != null);
     }
 
     private Ant findEnemyInRadius(double radius) {
@@ -188,6 +207,13 @@ public class Ant extends Agent {
         return (p != null) ? p.getChemical() : 0.0;
     }
 
+    private double getCurrentAggression() {
+        if (world != null) {
+            return (team == Team.RED) ? world.getRedAggression() : world.getBlueAggression();
+        }
+        return aggression;
+    }
+
     public boolean hasFood() {
         return hasFood;
     }
@@ -202,6 +228,10 @@ public class Ant extends Agent {
 
     public double getEnergy() {
         return energy;
+    }
+
+    public double getSize() {
+        return size;
     }
 
     public void updateEnergy(double drain) {
